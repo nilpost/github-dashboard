@@ -11,6 +11,7 @@ import { db } from "./db";
 import { users } from "@shared/schema";
 import { AuthenticatedRequest, AuthUser } from "./types";
 import { runVulnerabilityScanForRepository } from "./jobs/detect-vulnerabilities.job";
+import { isOperator, isRegistrationOpen } from "./access";
 import "./types";
 
 const router = Router();
@@ -29,6 +30,20 @@ function authed(
     }
     Promise.resolve(handler(req as AuthenticatedRequest, res)).catch(next);
   };
+}
+
+// Like authed(), but for routes that use the server-wide GITHUB_TOKEN. Being
+// logged in is not enough: the account must be listed in OPERATOR_USERNAMES.
+function operatorOnly(
+  handler: (req: AuthenticatedRequest, res: Response) => unknown | Promise<unknown>
+): RequestHandler {
+  return authed((req, res) => {
+    if (!isOperator(req.user)) {
+      res.status(403).json({ error: "Operator access required" });
+      return;
+    }
+    return handler(req, res);
+  });
 }
 
 // Throttle credential endpoints to blunt brute-force / credential-stuffing.
@@ -66,6 +81,10 @@ router.get("/csrf", (req, res) => {
 
 // Auth Routes
 router.post("/register", authLimiter, async (req, res) => {
+  if (!isRegistrationOpen()) {
+    return res.status(403).json({ error: "Registration is closed" });
+  }
+
   try {
     const data = registerSchema.parse(req.body);
 
@@ -162,7 +181,7 @@ router.get(
 
 router.post(
   "/repositories/sync",
-  authed(async (req, res) => {
+  operatorOnly(async (req, res) => {
     try {
       // Start sync in background
       syncService.syncAllRepositories(req.user.id).catch((err) => {
@@ -473,7 +492,7 @@ router.post(
 // it is a normal state, not a server error, and the client renders the reason.
 router.get(
   "/portfolio",
-  authed(async (_req, res) => {
+  operatorOnly(async (_req, res) => {
     try {
       res.json(await portfolioService.getPortfolio());
     } catch (err) {
@@ -485,7 +504,7 @@ router.get(
 
 router.post(
   "/portfolio/refresh",
-  authed(async (_req, res) => {
+  operatorOnly(async (_req, res) => {
     portfolioService.clearCache();
     res.json(await portfolioService.getPortfolio());
   })

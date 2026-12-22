@@ -50,7 +50,12 @@ scripts/             Deployment automation (see DEPLOY.md)
 Required: `DATABASE_URL`, `SESSION_SECRET` (32+ chars), `GITHUB_TOKEN` (`ghp_…`,
 scopes: repo + read:user), `NODE_ENV`. Optional: `PORT` (default 5000; prod uses
 8000), `SYNC_INTERVAL_MINUTES` (60), `LOG_LEVEL` (info),
-`STUDIO_OPS_REPO` / `STUDIO_OPS_PATH` (portfolio cockpit — see below).
+`STUDIO_OPS_REPO` / `STUDIO_OPS_PATH` (portfolio cockpit — see below),
+`OPERATOR_USERNAMES` (accounts allowed to sync and read the portfolio; none by
+default), `ALLOW_REGISTRATION` (sign-up is closed in production unless `true`).
+
+Any route that uses the server-wide `GITHUB_TOKEN` must be wrapped in
+`operatorOnly()`, not `authed()`.
 
 Copy `.env.production.template` → `.env.production` (gitignored) and fill it in.
 Generate a secret: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`

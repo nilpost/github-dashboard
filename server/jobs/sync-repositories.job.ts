@@ -1,7 +1,7 @@
 import cron from "node-cron";
 import { syncService } from "../services/sync.service";
 import { db } from "../db";
-import { users } from "@shared/schema";
+import { isOperator } from "../access";
 
 export async function initializeSyncJobs() {
   const syncInterval = process.env.SYNC_INTERVAL_MINUTES || "60";
@@ -33,10 +33,16 @@ export async function runFullSync() {
   }
   syncRunning = true;
   try {
-    // Get all users (MVP: single user, but structure for multi-user)
-    const allUsers = await db.query.users.findMany();
+    // The sync reads GitHub with the server-wide token, so its results may only
+    // be stored under operator accounts.
+    const operators = (await db.query.users.findMany()).filter((user) =>
+      isOperator(user)
+    );
+    if (operators.length === 0) {
+      console.warn("No operator account found (see OPERATOR_USERNAMES); nothing to sync");
+    }
 
-    for (const user of allUsers) {
+    for (const user of operators) {
       try {
         console.log(`Syncing repositories for user ${user.username}...`);
         const result = await syncService.syncAllRepositories(user.id);

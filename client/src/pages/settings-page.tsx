@@ -39,7 +39,11 @@ export default function SettingsPage() {
       if (response.ok) {
         alert("Sync started");
       } else {
-        alert("Failed to start sync");
+        alert(
+          response.status === 403
+            ? "Only an operator account can start a sync"
+            : "Failed to start sync"
+        );
       }
     } catch (err) {
       alert("Error starting sync");

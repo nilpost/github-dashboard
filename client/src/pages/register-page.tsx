@@ -25,6 +25,8 @@ export default function RegisterPage() {
 
       if (response.ok) {
         setLocation("/dashboard");
+      } else if (response.status === 403) {
+        setError("Registration is closed on this server");
       } else {
         setError("Registration failed");
       }

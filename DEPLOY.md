@@ -52,11 +52,23 @@ In the Cloudflare dashboard for `postiusgroup.com` (details: `scripts/cloudflare
 - **DNS → Add record**: `CNAME`, name `dashboard`, target `<your>.up.railway.app`, **Proxied**.
 - **SSL/TLS**: mode **Full**; enable **Always Use HTTPS**.
 
-### 5. Verify
+### 5. Create the operator account
+
+Sign-up is closed in production, and only accounts listed in `OPERATOR_USERNAMES`
+can sync or open the portfolio page (both read GitHub with the server's token).
+
+1. Set `OPERATOR_USERNAMES=<your username>` and `ALLOW_REGISTRATION=true`.
+2. Register that username right away, before sharing the URL.
+3. Remove `ALLOW_REGISTRATION`.
+
+If a deployment already had open sign-up, check the `users` table for accounts
+you do not recognise and delete them.
+
+### 6. Verify
 
 ```bash
 node scripts/health-check.cjs https://dashboard.postiusgroup.com
-# then in a browser: register a user, add the GitHub token in Settings, Sync.
+# then in a browser: register your operator account, log in, Sync.
 ```
 
 `/api/health` should return `{"status":"ok","database":"connected"}`.

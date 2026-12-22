@@ -114,7 +114,7 @@ Do this via the Cloudflare API with `CLOUDFLARE_API_TOKEN`, or the dashboard
 1. [ ] `dig +short dashboard.postiusgroup.com` resolves (Cloudflare IPs when proxied).
 2. [ ] `node scripts/health-check.cjs https://dashboard.postiusgroup.com`
        → `{"status":"ok","database":"connected"}`.
-3. [ ] Browser: register a user → run **Sync** → confirm login persists across a
+3. [ ] Browser: register the operator account (DEPLOY.md, step 5) → run **Sync** → confirm login persists across a
        refresh (validates secure cookies). Do **not** try to save a token in
        Settings — `POST /api/settings/github-token` intentionally returns 501
        (per-user tokens aren't implemented); sync uses the server-wide

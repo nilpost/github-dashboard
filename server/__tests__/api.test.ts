@@ -1,10 +1,13 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
 import request from "supertest";
 import { Pool } from "pg";
 import type { Express } from "express";
 import { createApp } from "../app";
 import { closeDb } from "../db";
 import * as storage from "../storage";
+import { portfolioService } from "../services/portfolio.service";
+import { syncService } from "../services/sync.service";
+import { runFullSync } from "../jobs/sync-repositories.job";
 
 let app: Express;
 let pool: Pool;
@@ -241,5 +244,85 @@ describe("unimplemented endpoints report 501", () => {
       .post("/api/repositories/1/architecture/regenerate")
       .set("x-csrf-token", token);
     expect(res.status).toBe(501);
+  });
+});
+
+describe("operator-only access", () => {
+  const saved = { ...process.env };
+  afterEach(() => {
+    for (const key of ["OPERATOR_USERNAMES", "ALLOW_REGISTRATION", "NODE_ENV"]) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+    vi.restoreAllMocks();
+  });
+
+  async function register(username: string) {
+    const agent = request.agent(app);
+    const token = await csrfToken(agent);
+    await agent
+      .post("/api/register")
+      .set("x-csrf-token", token)
+      .send({ username, email: `${username}@example.com`, password: "supersecret123" })
+      .expect(201);
+    return { agent, token };
+  }
+
+  it("denies an ordinary account everything that uses the server token", async () => {
+    process.env.OPERATOR_USERNAMES = "someone-else";
+    const read = vi.spyOn(portfolioService, "getPortfolio");
+    const sync = vi.spyOn(syncService, "syncAllRepositories");
+    const { agent, token } = await register("ordinary");
+
+    await agent.get("/api/portfolio").expect(403);
+    await agent.post("/api/portfolio/refresh").set("x-csrf-token", token).expect(403);
+    await agent.post("/api/repositories/sync").set("x-csrf-token", token).expect(403);
+    expect(read).not.toHaveBeenCalled();
+    expect(sync).not.toHaveBeenCalled();
+  });
+
+  it("denies everyone when no operator is configured", async () => {
+    delete process.env.OPERATOR_USERNAMES;
+    const { agent } = await register("nobody");
+    await agent.get("/api/portfolio").expect(403);
+  });
+
+  it("still returns 401 without a session", async () => {
+    await request(app).get("/api/portfolio").expect(401);
+  });
+
+  it("lets an operator read the portfolio and sync", async () => {
+    process.env.OPERATOR_USERNAMES = "first, the-operator";
+    vi.spyOn(portfolioService, "getPortfolio").mockResolvedValue({ configured: false });
+    const sync = vi.spyOn(syncService, "syncAllRepositories").mockResolvedValue({
+      success: true, message: "", reposCount: 0, depsCount: 0, errors: [],
+    });
+    const { agent, token } = await register("the-operator");
+    await agent.get("/api/portfolio").expect(200);
+    await agent.post("/api/repositories/sync").set("x-csrf-token", token).expect(200);
+    expect(sync).toHaveBeenCalledTimes(1);
+  });
+
+  it("only syncs operator accounts in the background job", async () => {
+    process.env.OPERATOR_USERNAMES = "the-operator";
+    const operator = await pool.query("SELECT id FROM users WHERE username = 'the-operator'");
+    const sync = vi.spyOn(syncService, "syncAllRepositories").mockResolvedValue({
+      success: true, message: "", reposCount: 0, depsCount: 0, errors: [],
+    });
+    await runFullSync();
+    expect(sync.mock.calls).toEqual([[operator.rows[0].id]]);
+  });
+
+  it("refuses sign-up when registration is closed", async () => {
+    process.env.ALLOW_REGISTRATION = "false";
+    const agent = request.agent(app);
+    const token = await csrfToken(agent);
+    const res = await agent
+      .post("/api/register")
+      .set("x-csrf-token", token)
+      .send({ username: "latecomer", email: "late@example.com", password: "supersecret123" });
+    expect(res.status).toBe(403);
+    const rows = await pool.query("SELECT 1 FROM users WHERE username = 'latecomer'");
+    expect(rows.rowCount).toBe(0);
   });
 });
