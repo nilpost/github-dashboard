@@ -66,7 +66,7 @@ function validateLogin(req: Request, res: Response, next: NextFunction) {
     next();
   } catch (err) {
     if (err instanceof ZodError) {
-      return res.status(400).json({ error: err.errors });
+      return res.status(400).json({ error: err.issues });
     }
     next(err);
   }
@@ -114,7 +114,7 @@ router.post("/register", authLimiter, async (req, res) => {
     });
   } catch (err) {
     if (err instanceof ZodError) {
-      return res.status(400).json({ error: err.errors });
+      return res.status(400).json({ error: err.issues });
     }
     res.status(500).json({ error: "Registration failed" });
   }

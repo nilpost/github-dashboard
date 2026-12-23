@@ -20,10 +20,11 @@ deferred, not blocking — see `CLAUDE.md` for current status.
 
 ## Security (defense-in-depth)
 
-- [ ] **Resolve the dev-only `vite` advisory.** `npm audit` reports a HIGH on
-  `vite` (path-traversal, Windows-focused). It's a dev dependency, not on a
-  runtime path, so it doesn't affect production — clear it on the next
-  routine dependency bump.
+- [ ] **Clear the remaining `npm audit` advisories.** The `vite` and `zod`
+  advisories were cleared on 2026-12-23. What is left is low or moderate and
+  needs major updates: `mermaid` (via `katex`), `node-cron` (via `uuid`),
+  `drizzle-kit` (via `esbuild`) and `@tailwindcss/typography` (via
+  `postcss-selector-parser`).
 
 ## Deployment
 

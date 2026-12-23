@@ -175,6 +175,7 @@ describe("auth flow", () => {
       .set("x-csrf-token", token)
       .send({ username: "ab", password: "x" }); // too short for loginSchema
     expect(res.status).toBe(400);
+    expect(res.body.error.map((e: { path: string[] }) => e.path[0])).toContain("password");
   });
 });
 
