@@ -1,4 +1,4 @@
-import { Router, Route } from "wouter";
+import { Router, Route, Switch } from "wouter";
 import { Suspense, lazy } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { Toaster } from "@/components/ui/toaster";
@@ -35,15 +35,17 @@ export default function App() {
   return (
     <Router>
       <Suspense fallback={<div className="flex items-center justify-center h-screen">Loading...</div>}>
-        <Route path="/login" component={LoginPage} />
-        <Route path="/register" component={RegisterPage} />
-        <Route path="/dashboard" component={() => <ProtectedRoute component={DashboardPage} />} />
-        <Route path="/portfolio" component={() => <ProtectedRoute component={PortfolioPage} />} />
-        <Route path="/repositories/:id" component={() => <ProtectedRoute component={RepositoryPage} />} />
-        <Route path="/settings" component={() => <ProtectedRoute component={SettingsPage} />} />
-        <Route path="/profile" component={() => <ProtectedRoute component={ProfilePage} />} />
-        <Route path="/" component={() => <ProtectedRoute component={DashboardPage} />} />
-        <Route component={NotFoundPage} />
+        <Switch>
+          <Route path="/login" component={LoginPage} />
+          <Route path="/register" component={RegisterPage} />
+          <Route path="/dashboard" component={() => <ProtectedRoute component={DashboardPage} />} />
+          <Route path="/portfolio" component={() => <ProtectedRoute component={PortfolioPage} />} />
+          <Route path="/repositories/:id" component={() => <ProtectedRoute component={RepositoryPage} />} />
+          <Route path="/settings" component={() => <ProtectedRoute component={SettingsPage} />} />
+          <Route path="/profile" component={() => <ProtectedRoute component={ProfilePage} />} />
+          <Route path="/" component={() => <ProtectedRoute component={DashboardPage} />} />
+          <Route component={NotFoundPage} />
+        </Switch>
       </Suspense>
       <Toaster />
     </Router>
